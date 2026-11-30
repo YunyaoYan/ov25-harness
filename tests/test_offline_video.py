@@ -1,4 +1,5 @@
 """How a recording reaches the offline model: the frame plan, the decode, the tags, and cut-off answers."""
+import asyncio
 from pathlib import Path
 import shutil
 import subprocess
@@ -75,13 +76,15 @@ class DecodeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([frame["timestamp"] for frame in frames], [0., 1., 2., 3., 4., 5.])
         self.assertEqual([frame["frame_index"] for frame in frames], [0, 25, 50, 75, 100, 125])
         self.assertTrue(all(frame["png"].startswith(b"\xff\xd8\xff") for frame in frames))
-        self.assertEqual(list(Path(self.folder.name).iterdir()), [self.path])    # nothing left behind
+        remaining = await asyncio.to_thread(lambda: list(self.path.parent.iterdir()))
+        self.assertEqual(remaining, [self.path])    # nothing left behind
 
     async def test_closing_stops_a_decode_and_leaves_no_files(self):
         task = self.recording.seconds(1., (160, 120))
         await self.recording.forget()
         self.assertTrue(task.cancelled())
-        self.assertEqual(list(Path(self.folder.name).iterdir()), [self.path])
+        remaining = await asyncio.to_thread(lambda: list(self.path.parent.iterdir()))
+        self.assertEqual(remaining, [self.path])
 
     async def test_a_question_gets_the_frames_up_to_it_each_behind_its_time(self):
         chat = Chat("ok")
