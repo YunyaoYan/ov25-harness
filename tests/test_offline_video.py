@@ -160,6 +160,14 @@ class TrimTests(unittest.TestCase):
     def test_a_long_description_goes_back_to_its_last_sentence(self):
         self.assertEqual(self.trim("A pot stands on the stove. Next to it is a bowl with"), "A pot stands on the stove.")
 
+    def test_a_decimal_in_the_unfinished_sentence_does_not_move_the_cut(self):
+        self.assertEqual(self.trim("The first marker is at 20.5. The next is at 34.8 and"),
+                         "The first marker is at 20.5.")
+
+    def test_items_with_the_same_decimal_suffix_are_distinct(self):
+        self.assertEqual(self.trim("20.8 seconds, 34.8 seconds, 99.8 seconds, and"),
+                         "20.8 seconds, 34.8 seconds, 99.8 seconds\u2026")
+
     def test_a_thing_named_twice_is_not_a_loop(self):
         self.assertEqual(self.trim("A white bowl on the left. Another white bowl on the right, a white bowl. And"),
                          "A white bowl on the left. Another white bowl on the right, a white bowl.")
@@ -172,6 +180,22 @@ class TrimTests(unittest.TestCase):
 
 
 class CutAnswerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_a_cut_off_answer_keeps_the_full_decimal_timestamp(self):
+        chat = Chat()
+
+        async def complete(body, timeout):
+            return "The officer shows the ID from 20.5 to 34.8 seconds, and then starts to", "length"
+
+        chat.complete = complete
+        harness = Harness(chat, settings(), LOCALE)
+        try:
+            result = await harness.direct("When does the officer show the ID?", [dict(png=b"\xff\xd8\xff", pts=1.)],
+                                          (), time.monotonic() + 14)
+        finally:
+            await harness.close()
+        self.assertEqual((result["text"], result["finish_reason"]),
+                         ("The officer shows the ID from 20.5 to 34.8 seconds\u2026", "length"))
+
     async def test_an_answer_cut_off_by_max_tokens_ends_where_it_stopped_making_sense(self):
         chat = Chat()
 
