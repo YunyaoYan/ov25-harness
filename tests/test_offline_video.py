@@ -1,5 +1,6 @@
 """How a recording reaches the offline model: the frame plan, the decode, the tags, and cut-off answers."""
 import asyncio
+from base64 import b64decode
 from pathlib import Path
 import shutil
 import subprocess
@@ -101,6 +102,48 @@ class DecodeTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([part["type"] for part in content], ["text", "image_url"] * 3 + ["text"])
         self.assertEqual([part["text"] for part in content[:-1:2]], ["<0.0 seconds>", "<1.0 seconds>", "<2.0 seconds>"])
         self.assertEqual(result.fields["source_window_s"], [0., 2.])
+
+    async def test_a_question_never_gets_a_picture_after_its_cutoff(self):
+        path = self.path.with_name("jump.mp4")
+        await asyncio.to_thread(
+            subprocess.run,
+            ["ffmpeg", "-v", "error", "-f", "lavfi", "-i", "color=black:size=160x120:rate=24000/1001:duration=2",
+             "-vf", "drawbox=c=white:t=fill:enable='gte(t,0.24)'", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+             "-output_ts_offset", "7", str(path)],
+            check=True,
+        )
+        recording = await Recording.inspect(path)
+        self.assertEqual(recording.origin_pts, 7.)
+        # The frame at or before the 1 s sample point is frame 23, at a fractional source PTS.
+        frame_time = recording.timestamps[23]
+        chat = Chat("ok")
+        harness = Harness(chat, settings(), LOCALE)
+        try:
+            for asked_at, expected_pts, expected_count in ((0., 0., 1), (frame_time - 5e-7, 0., 1),
+                                                            (frame_time, frame_time, 2)):
+                with self.subTest(asked_at=asked_at):
+                    request = subtasks.OfflineRequest(
+                        question="What color is the screen?", asked_at=asked_at, input_mode="offline", frames=(),
+                        current_frame=None, recording=recording, max_pixels=331776, dialogue=(), route=None,
+                        deadline=time.monotonic() + 60,
+                    )
+                    result = await harness.subtask.run(request)
+                    self.assertEqual(result.fields["source_window_s"], [0., expected_pts])
+                    content = chat.bodies[-1]["messages"][-1]["content"]
+                    self.assertEqual(len(content), 2 * expected_count + 1)
+                    tag, picture = content[-3:-1]
+                    self.assertEqual(tag["text"], f"<{expected_pts:.1f} seconds>")
+                    jpeg = b64decode(picture["image_url"]["url"].split(",", 1)[1])
+                    pixel = await asyncio.to_thread(
+                        subprocess.run,
+                        ["ffmpeg", "-v", "error", "-i", "pipe:0", "-vf", "scale=1:1,format=gray",
+                         "-frames:v", "1", "-f", "rawvideo", "pipe:1"],
+                        input=jpeg, capture_output=True, check=True,
+                    )
+                    self.assertEqual(pixel.stdout[0] > 127, expected_count == 2)
+        finally:
+            await recording.forget()
+            await harness.close()
 
 
 class TrimTests(unittest.TestCase):
