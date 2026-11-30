@@ -124,7 +124,7 @@ class DirectSubtask:
             # Shielded: a question that runs out of time leaves the decode to the next one.
             video = request.recording
             seconds = await asyncio.shield(video.seconds(*video_plan(video, self.host.settings.chat)))
-            frames = [frame for frame in seconds if frame["pts"] <= request.asked_at + 1e-6] or seconds[:1]
+            frames = [frame for frame in seconds if frame["pts"] <= request.asked_at]
         elif request.route == "chat":
             frames = []
         else:
