@@ -2,7 +2,7 @@
 import asyncio
 from bisect import bisect_left, bisect_right
 from contextlib import suppress
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from itertools import pairwise
 import json
@@ -14,6 +14,9 @@ from tempfile import TemporaryDirectory
 MAX_DURATION_S = 1800
 MAX_SOURCE_FRAMES = 108000
 SUPPORTED_CODECS = {"h264", "hevc"}
+# Decoding a whole recording at a steady rate: about 11 s for five minutes of 720p with four threads.
+DECODE_THREADS = 4
+DECODE_TIMEOUT_S = 600
 
 
 class InvalidRecording(ValueError):
@@ -49,6 +52,16 @@ async def passthrough_option(ffmpeg):
     return _PASSTHROUGH[ffmpeg]
 
 
+def _select_frames(indices):
+    """Build a balanced FFmpeg select expression so long recordings stay within its parser limits."""
+    if len(indices) == 1:
+        return f"eq(n\\,{indices[0]})"
+    middle = len(indices) // 2
+    before = _select_frames(indices[:middle])
+    after = _select_frames(indices[middle:])
+    return f"if(lt(n\\,{indices[middle]})\\,{before}\\,{after})"
+
+
 @dataclass(frozen=True)
 class Recording:
     path: Path
@@ -56,6 +69,9 @@ class Recording:
     timestamps: tuple[float, ...]
     origin_pts: float = 0.
     ffmpeg: str = "ffmpeg"
+    size: tuple[int, int] = (0, 0)
+    # The decodes seconds() has started, by (rate, size): one per recording, however many questions.
+    _decoded: dict = field(default_factory=dict, compare=False, repr=False)
 
     @property
     def end(self):
@@ -90,7 +106,52 @@ class Recording:
                 raise ValueError("the native renderer requires a constant source frame rate")
         except (KeyError, TypeError, ValueError, ZeroDivisionError, OverflowError) as error:
             raise InvalidRecording("expected a constant-frame-rate H.264 or HEVC MP4/MOV recording") from error
-        return cls(path, fps, timestamps, float(ticks[0] * time_base), ffmpeg)
+        return cls(path, fps, timestamps, float(ticks[0] * time_base), ffmpeg, (stream["width"], stream["height"]))
+
+    def seconds(self, rate, size):
+        """Sample every 1/rate seconds using source frames up to each sample time. Frames are scaled
+        to size and retain their source PTS. The decode is shared by all callers of the same plan."""
+        key = (rate, tuple(size))
+        task = self._decoded.get(key)
+        if task is None or task.cancelled() or task.done() and task.exception() is not None:
+            task = self._decoded[key] = asyncio.create_task(self._decode_seconds(rate, tuple(size)))
+        return task
+
+    async def forget(self):
+        """Stop any decode still running and wait for it: the recording's folder is about to go."""
+        tasks = list(self._decoded.values())
+        self._decoded.clear()
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
+
+    async def _decode_seconds(self, rate, size):
+        # For each sample time, use the last source frame already presented. The fps filter
+        # rounds input PTS and can use a later picture for an earlier output timestamp.
+        indices = tuple(dict.fromkeys(
+            bisect_right(self.timestamps, k / rate) - 1 for k in range(int(self.end * rate) + 1)
+        ))
+        select = _select_frames(indices)
+        passthrough = await passthrough_option(self.ffmpeg)
+        with TemporaryDirectory(prefix="ov25-seconds-", dir=self.path.parent) as directory:
+            await media_command(
+                self.ffmpeg, "-nostdin", "-v", "error", "-f", "mov", "-protocol_whitelist", "file",
+                "-threads", DECODE_THREADS, "-noautorotate", "-i", self.path, "-map", "0:V:0",
+                "-vf", f"select={select},scale={size[0]}:{size[1]}",
+                passthrough, "passthrough", "-frames:v", len(indices), "-q:v", "4",
+                Path(directory) / "%05d.jpg", timeout=DECODE_TIMEOUT_S,
+            )
+            return await asyncio.to_thread(self._read_seconds, Path(directory), indices)
+
+    def _read_seconds(self, directory, indices):
+        images = sorted(directory.glob("*.jpg"))
+        if len(images) != len(indices):
+            raise InvalidRecording("decoded frames do not match the requested sample")
+        return [
+            dict(png=image.read_bytes(), pts=self.timestamps[index], timestamp=self.timestamps[index],
+                 fps=self.fps, frame_index=index)
+            for image, index in zip(images, indices, strict=True)
+        ]
 
     def indices(self, start, end, budget):
         first, stop = bisect_left(self.timestamps, start), bisect_right(self.timestamps, end)
