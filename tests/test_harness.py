@@ -293,6 +293,12 @@ class PastTests(HarnessCase):
         self.assertEqual(body["messages"][0]["content"][-1], {"type": "text", "text": "Earlier, what was on the table?"})
         self.assertEqual(self.chat.images(), 8)
 
+    async def test_the_past_fallback_respects_the_server_image_limit_with_default_past_images(self):
+        self.harness.settings = settings(chat={"max_images": 2})
+        result = await self.past(FakeStream(StreamSilent("silence"), start=6.))
+        self.assertEqual(result["source_frame_indices"], [6, 19])
+        self.assertEqual(self.chat.images(), 2)
+
     async def test_a_stream_timeout_with_time_left_falls_back_too(self):
         result = await self.past(FakeStream(TimeoutError(), start=None))
         self.assertEqual((result["backend"], result["coverage"], result["fallback_reason"]),

@@ -103,10 +103,10 @@ something later. So a `past` question is sent as an ordinary question:
      answer either, and the caption it starts is left to run.
 3. If the model stays silent, or does not answer in time, the **offline model** answers instead.
    The stream gets the turn less 3 s, so those 3 s are left for this. It answers from up to
-   `[chat] max_images` frames taken evenly from the harness's own buffer between the start of the
-   source window and the question. The question is unchanged and no dialogue is sent. The row says
-   so: `backend: "offline_model"`, `coverage: "buffer"`, `fallback_reason: "stream_silent"` or
-   `"stream_timeout"`.
+   `[chat] past_images` frames, capped by `max_images`, taken evenly from the harness's buffer between
+   the start of the source window and the question. The question is unchanged and no dialogue is sent.
+   The row says so: `backend: "offline_model"`, `coverage: "buffer"`, `fallback_reason: "stream_silent"`
+   or `"stream_timeout"`.
 4. A question that times out or is replaced by a newer one is remembered as abandoned (the last 64
    of them), and its response is cancelled, so a late answer to it is never mistaken for a watch
    report.

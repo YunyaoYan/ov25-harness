@@ -44,7 +44,8 @@ _ERRORS = (httpx.HTTPError, TimeoutError, KeyError, IndexError, ValueError)
 # full stop and full-width marks included).
 _ITEM_END = ",;\uff0c\u3001\uff1b"
 _SENTENCE_END = ".!?\n\u3002\uff01\uff1f"
-_PIECES = re.compile(f"(?<=[{re.escape(_ITEM_END + _SENTENCE_END)}])")
+# A period between digits belongs to the number.
+_PIECE_BOUNDARY = re.compile(rf"(?!(?<=\d)\.(?=\d))[{re.escape(_ITEM_END + _SENTENCE_END)}]")
 
 
 def _reply(text, status="ok", **fields):
@@ -70,7 +71,16 @@ def trim_unfinished(text, etc):
     etc(text) ends the list; anything else goes back to its last full sentence. A description may well
     name a thing twice.
     """
-    pieces = _PIECES.split(text)
+    pieces, start = [], 0
+    sentence_end = item_end = -1
+    for boundary in _PIECE_BOUNDARY.finditer(text):
+        pieces.append(text[start:boundary.end()])
+        start = boundary.end()
+        if boundary[0] in _SENTENCE_END:
+            sentence_end = boundary.start()
+        else:
+            item_end = boundary.start()
+    pieces.append(text[start:])
     items = [piece.strip().rstrip(_ITEM_END + _SENTENCE_END) for piece in pieces]
     looping = {item for item in items if item and items.count(item) >= 3}
     seen, kept = set(), []
@@ -80,11 +90,9 @@ def trim_unfinished(text, etc):
             return said if said[-1:] in tuple(_SENTENCE_END) else etc(said.rstrip(_ITEM_END))
         seen.add(item)
         kept.append(piece)
-    end = max(text.rfind(mark) for mark in _SENTENCE_END)
-    if end > 0:
-        return text[:end + 1].strip()
-    end = max(text.rfind(mark) for mark in _ITEM_END)
-    return (text[:end] if end > 0 else text).rstrip() + "\u2026"
+    if sentence_end > 0:
+        return text[:sentence_end + 1].strip()
+    return (text[:item_end] if item_end > 0 else text).rstrip() + "\u2026"
 
 
 def lock_current_frame(frames, at, submitted_at, max_age):
@@ -253,7 +261,8 @@ class Harness:
         """The offline model on frames from the session buffer between the source window's start
         and the question, the question unchanged and no dialogue."""
         frames = [frame for frame in state["frames"] if start is None or frame["pts"] >= start]
-        frames = sample_evenly(frames, self.settings.chat.past_images)
+        chat = self.settings.chat
+        frames = sample_evenly(frames, min(chat.past_images, chat.max_images))
         if not frames:
             return _reply(self.say(state["language"], "no_usable_frames"), "insufficient_evidence",
                           fallback_reason=reason)

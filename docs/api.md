@@ -382,9 +382,10 @@ right away or chooses to stay silent.
   time of the question]`. Compaction drops old frames from the source, so the window start moves
   forward over a long session.
 - It stays silent (in a caption session that includes taking the question as a caption step), or
-  does not answer in time: the offline model answers from up to `[chat] past_images` (8) frames
-  taken evenly from the session's buffer between the source window start and the question, with
-  `backend: "offline_model"`, `coverage: "buffer"`, and `fallback_reason`. The stream gets the turn
+  does not answer in time: the offline model answers from up to `[chat] past_images` (8) frames,
+  capped by `max_images`. Frames are taken evenly from the buffer between the source window start
+  and the question. The row has `backend: "offline_model"`, `coverage: "buffer"`, and
+  `fallback_reason`. The stream gets the turn
   less 3 s, so the offline model has those 3 s. With no buffered frames the status is
   `insufficient_evidence`.
 - It fails (the source is gone, the response did not complete, was cut at its length limit or was
