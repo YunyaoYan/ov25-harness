@@ -110,6 +110,8 @@ What the harness gives your factory:
   questions without a fresh frame, skip the rewrite and go to `DirectSubtask` as they are (task
   `offline_direct`, no `rewrite_status`). Configured by `[rewrite]`; see
   [configuration.md](configuration.md#rewrite).
+- **`ov25_harness.offline:factory`** handles video QA, temporal grounding, endpoint boxes,
+  and point/box output formats. The text planner is optional. See [setup and examples](offline.md).
 
 ## Loading your own
 

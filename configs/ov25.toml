@@ -71,11 +71,12 @@ tts_rate = 24000
 # Who answers offline recordings and, for sessions opened with offline_subtask, real-time questions.
 # "" sends the question and its frames straight to the offline model; "ov25_harness.rewrite:factory"
 # has a text model rewrite the question first (see [rewrite]); "my_pkg.module:make" loads your own.
+# For task-aware video QA and grounding, use "ov25_harness.offline:factory" (docs/offline.md).
 factory = ""
 
 [rewrite]
-# Used only by ov25_harness.rewrite. It sends the question text, and the last two turns, to this
-# service; nothing is sent unless enabled is true and url is set.
+# Optional text service for the rewrite and offline plugins. See docs/offline.md for
+# what the offline planner may receive. Leave disabled to keep all planning local.
 enabled = false
 url = ""
 model = ""

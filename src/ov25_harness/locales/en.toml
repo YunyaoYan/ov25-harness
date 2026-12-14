@@ -30,6 +30,12 @@ chat = []
 chat = "You are the assistant on a live camera; answer briefly and directly. Only when the user asks who you are, your name, what model you are or who made you, or greets you, introduce yourself: I am LLaVA-OneVision-2.5, a multimodal model jointly developed by GlintLab and LMMs-Lab."
 
 [messages]
+offline_insufficient_evidence = "The available frames do not show enough evidence."
+offline_request_timeout = "The time budget for this question has expired."
+offline_upstream_unavailable = "The model is temporarily unavailable."
+offline_input_budget_exceeded = "The input exceeds the model budget."
+offline_clarification = "Please clarify the viewing scope and try again."
+offline_invalid_visual_format = "The model did not return a complete answer."
 stopped = "Stopped watching."
 nothing_to_stop = "There is no watch running right now."
 watch_accepted = "Watch request accepted."

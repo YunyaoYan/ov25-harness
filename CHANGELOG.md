@@ -5,6 +5,11 @@ All notable changes to this project are recorded here. The project follows
 
 ## Unreleased
 
+- Add an opt-in [offline plugin](docs/offline.md) with adaptive video sampling,
+  temporal localization, endpoint boxes and point or box requests. For labeled
+  still-image boxes it can verify visibility and retry an empty or malformed answer.
+  The default subtask remains unchanged.
+
 - Recordings reach the offline model as a video: frames at a steady rate, each behind its
   `<T.T seconds>` tag as the model's chat template renders video frames, so answers can say when
   something happens. Before, a question sent `[chat] max_images` (8) frames as separate pictures with

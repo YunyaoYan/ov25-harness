@@ -5,6 +5,7 @@ limit has a hard ceiling, so a mistyped or out-of-range value stops the service 
 field's name instead of being ignored. Secrets are never in the file: ``api_key_env`` names the
 environment variable that holds a key. See docs/configuration.md.
 """
+import os
 from pathlib import Path
 import tomllib
 from typing import Literal
@@ -122,8 +123,19 @@ class Subtask(_Section):
     factory: str = Field("", pattern=r"^(?:[A-Za-z_][\w.]*:[A-Za-z_]\w*)?$")
 
 
+class Offline(_Section):
+    """Options used only by ov25_harness.offline:factory."""
+    adaptive_sampling: bool = True
+    # If omitted, time localization inherits the video QA policy.
+    tg_adaptive: bool | None = None
+    tg_content: bool = False
+    event_window: bool = False
+    motion_pairs: bool = False
+    reference_points: bool = True
+
+
 class Rewrite(_Section):
-    """Used only by ov25_harness.rewrite, which sends the question text to this service."""
+    """Optional text service shared by the rewrite and offline plugins."""
     enabled: bool = False
     url: str = ""
     model: str = ""
@@ -135,6 +147,10 @@ class Rewrite(_Section):
     @classmethod
     def _check_url(cls, value):
         return _url(value, empty=True)
+
+    def api_key(self):
+        """Resolve only the named secret. Never serialize the key in Settings."""
+        return os.environ.get(self.api_key_env) if self.api_key_env else None
 
 
 class Media(_Section):
@@ -171,6 +187,7 @@ class Settings(_Section):
     voice: Voice = Voice()
     subtask: Subtask = Subtask()
     rewrite: Rewrite = Rewrite()
+    offline: Offline = Offline()
     media: Media = Media()
     policy: Policy = Policy()
 

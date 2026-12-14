@@ -46,7 +46,7 @@ or, when no rule applies, one short call to the offline model. The reasons are i
   [docs/voice-protocol.md](docs/voice-protocol.md).
 - **Recordings.** Offline sessions take an uploaded MP4/MOV and answer questions about it.
 - **Plugins.** The offline subtask is a small Python interface you can replace. See
-  [docs/plugins.md](docs/plugins.md).
+  [docs/plugins.md](docs/plugins.md) and the [task-aware offline plugin](docs/offline.md).
 - **English and Chinese.** Routing rules, messages and the persona live in locale files; the reply
   language follows the question.
 - **Fake backends.** Run the whole server and its tests on a laptop without a GPU.

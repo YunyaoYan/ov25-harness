@@ -21,7 +21,6 @@ import asyncio
 from dataclasses import replace
 import json
 import logging
-import os
 import re
 import time
 import unicodedata
@@ -97,7 +96,7 @@ class RewriteSubtask:
         self.direct = DirectSubtask(host)
         config = host.settings.rewrite
         self.url, self.model, self.timeout_s = config.url, config.model, config.timeout_s
-        self.key = os.environ.get(config.api_key_env) if config.api_key_env else None
+        self.key = config.api_key()
         self.enabled = config.enabled and bool(config.url)
         if self.enabled and config.api_key_env and not self.key:
             # A key that was asked for and is missing would only collect 401s.

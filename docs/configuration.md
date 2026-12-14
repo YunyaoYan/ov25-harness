@@ -83,10 +83,24 @@ Any server that speaks the OpenAI `/v1/chat/completions` API with image inputs.
 | --- | --- | --- |
 | `factory` | `""` | Empty: the built-in `DirectSubtask`. Otherwise `"package.module:function"`, e.g. `"ov25_harness.rewrite:factory"`. See [plugins.md](plugins.md). `GET /healthz` reports it as `subtask` (`direct` when empty) |
 
+## `[offline]`
+
+Only [the task-aware plugin](offline.md) reads this optional section. Omitting it
+keeps the following defaults when the plugin is selected.
+
+| Key | Default | Meaning |
+| --- | --- | --- |
+| `adaptive_sampling` | `true` | Plan whole-video QA frame count and pixel limit by duration and token budget |
+| `tg_adaptive` | inherits `adaptive_sampling` | Override adaptive sampling for time localization. False selects the older 64/128-frame caps |
+| `tg_content` | `false` | Experimental change-aware sampling within adaptive TG. Requires Pillow and an OV server supporting explicit frame indices |
+| `event_window` | `false` | Allow the text planner to request event localization before answering eligible QA requests. Can add a visual call |
+| `motion_pairs` | `false` | Use pairs in the sampled frame path when the planner identifies a state change |
+| `reference_points` | `true` | Clarify references to an existing marked point in single-image point requests |
+
 ## `[rewrite]`
 
-Used only by the `ov25_harness.rewrite` subtask. It sends question text (never pictures) to this
-service; nothing is sent unless `enabled` is true and `url` is set. `enabled = true` without
+Used by `ov25_harness.rewrite` and the optional [offline planner](offline.md#sampling-and-text-planning).
+Neither sends pictures to this service. Nothing is sent unless `enabled` is true and `url` is set. `enabled = true` without
 `url` and `model` is a configuration error.
 
 | Key | Default | Limit | Meaning |
@@ -95,7 +109,7 @@ service; nothing is sent unless `enabled` is true and `url` is set. `enabled = t
 | `url` | `""` | empty or an http(s) URL | Full OpenAI-compatible chat completions URL of the text model |
 | `model` | `""` | | Model name |
 | `api_key_env` | `""` | an environment variable name | Name of the environment variable holding the API key. Empty: no `Authorization` header. If it is set here but the variable is missing, the rewrite is turned off with a warning in the log |
-| `timeout_s` | `3` | above 0, at most 30 | Longest a rewrite may take, and never more than a quarter of the time left for the question; on timeout the question goes on as asked |
+| `timeout_s` | `3` | above 0, at most 30 | Per-call timeout. The rewrite plugin also limits itself to a quarter of the time left. The offline planner uses task-specific limits within the turn deadline |
 
 ## `[media]`
 
