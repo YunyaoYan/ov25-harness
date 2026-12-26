@@ -41,7 +41,7 @@ from starlette.websockets import WebSocketDisconnect
 
 from . import API_VERSION, __version__
 from .audio import run_audio
-from .config import MAX_COMPACT_TO_VISUAL_FRAMES
+from .config import MAX_COMPACT_TO_VISUAL_FRAMES, CodecOverrides
 from .harness import MAX_T_S, Harness, LiveSession, LiveStream
 from .locale import Locale
 from .recording import InvalidRecording, Recording
@@ -89,6 +89,7 @@ class OpenBody(BaseModel):
 
 class TextBody(BaseModel):
     text: str = Field(min_length=1)
+    codec: CodecOverrides | None = None
     t: float | None = Field(default=None, ge=0, le=MAX_T_S)
     # Who decides whether a live question is about the current frame or the past.
     time_scope: Literal["auto", "current", "past"] = "auto"
@@ -417,7 +418,7 @@ def build_app(settings, *, chat, streaming, transcriber=None, speaker=None, subt
         try:
             if body.time_scope != "auto" and runtime.offline_dir is not None:
                 raise ValueError("time_scope applies to live sessions")
-            runtime.session.submit(body.text, body.t,
+            runtime.session.submit(body.text, body.t, codec=body.codec,
                                    time_scope=None if body.time_scope == "auto" else body.time_scope)
             if runtime.diagnostics is not None:
                 runtime.diagnostics.question(runtime.session.request, body.t, body.text, "text")

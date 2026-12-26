@@ -47,6 +47,7 @@ stale_frame = "The latest frame is {age} seconds old, so the current view cannot
 request_timeout = "The request timed out."
 temporarily_unavailable = "This request cannot be completed right now. Please try again."
 offline_model_no_answer = "The offline model did not answer. Please try again."
+codec_over_budget = "TC {tc} at {mp} pixels needs {required} tokens for {budget}. The limit is {limit}. Choose a smaller setting or a shorter clip."
 no_usable_answer = "No usable answer was produced."
 # An answer cut off at max_tokens while listing the same items over and over ends with this.
 list_continues = "{text}, etc."

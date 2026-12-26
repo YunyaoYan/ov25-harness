@@ -23,6 +23,8 @@ import inspect
 import math
 from typing import Any, Protocol
 
+from .config import CodecOverrides
+
 
 @dataclass(frozen=True)
 class OfflineRequest:
@@ -37,6 +39,7 @@ class OfflineRequest:
     dialogue: tuple            # (question, answer) pairs the user has received, oldest first
     route: str | None          # the harness's judgment ("realtime" or "chat"); advisory only
     deadline: float            # time.monotonic() by which the answer must be back
+    codec: CodecOverrides | None = None
 
 
 @dataclass

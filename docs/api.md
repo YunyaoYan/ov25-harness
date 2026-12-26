@@ -256,6 +256,7 @@ offline subtask read from this buffer.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `text` | string, not blank, at most 2000 characters | The question, in the user's words. Leading and trailing spaces are trimmed |
+| `codec` | object | Optional [codec overrides](codec.md) for this question on an offline codec session |
 | `t` | number ≥ 0, at most 10^10 | When the question was asked, in session seconds (same clock as the frames). **Required for live sessions.** Optional for recordings (see [Offline recordings](#offline-recordings)) |
 | `time_scope` | `"auto"` \| `"current"` \| `"past"` | Live only. `auto` lets the router decide. `current` sends the question to `realtime` and `past` to `past`, skipping the router. A stop phrase ("stop watching") still cancels the watch |
 
@@ -335,7 +336,8 @@ Every row has `seq` (increasing per session) and `type`.
 | `response_id` | yes | `harness-<hex>`, unique per row. The voice socket uses it to commit what was heard |
 | `route` | yes | See [Routes, tasks and backends](#routes-tasks-and-backends). `null` on a `request_timeout` row and on the `upstream_unavailable` row of an internal error, which carry no route |
 | `task` | yes | As above; `null` where `route` is |
-| `backend` | no | `offline_model` or `streaming_session`; absent when no model answered |
+| `backend` | no | `offline_model`, `streaming_session` or `ov25_codec` |
+| `codec` | codec recording | [Resolved settings, actual canvas count, tokens and any budget error](codec.md#token-limits-and-result-rows) |
 | `vision_model` | offline-model answers | `[chat] model` |
 | `route_decided_by` | live questions the harness answers itself | `rule` (a locale rule or `time_scope`), `model` (the router call), `fallback` (the router call failed, `realtime` was used). Absent on recording answers, on answers from the offline subtask, on watch reports and on timeout rows |
 | `elapsed_s` | answers to questions | Seconds from the question to the answer. Absent on watch reports and timeout rows |

@@ -138,7 +138,11 @@ class Harness:
             self.subtask = subtasks.build(subtask, self)
 
     async def close(self):
-        await self.http.aclose()
+        try:
+            if close := getattr(self.subtask, "aclose", None):
+                await close()
+        finally:
+            await self.http.aclose()
 
     def say(self, language, key, **fields):
         return self.locale.message(language, key, **fields)
@@ -276,7 +280,7 @@ class Harness:
             question=state["question"], asked_at=state["at"], input_mode=state.get("input_mode", "live"),
             frames=tuple(state["frames"]), current_frame=state.get("current_frame"),
             recording=session.recording, max_pixels=session.max_pixels, dialogue=tuple(state["chat"]),
-            route=route, deadline=state["deadline"])
+            route=route, deadline=state["deadline"], codec=state.get("codec"))
         try:
             answer = await self.subtask.run(request)
         except Exception as error:   # the subtask is someone else's code; keep the session alive
@@ -404,7 +408,9 @@ class LiveSession:
     def observe(self, at):
         return time.monotonic(), tuple(frame for frame in self.frames if frame["pts"] <= at)
 
-    def submit(self, question, at, *, observation=None, time_scope=None):
+    def submit(self, question, at, *, observation=None, time_scope=None, codec=None):
+        if codec is not None and (self.input_mode != "offline" or not getattr(self.harness.subtask, "accepts_codec", False)):
+            raise ValueError("codec overrides require an offline recording and the codec subtask")
         if self.input_mode == "offline":
             if self.recording is None:
                 raise ValueError("upload the recording first")
@@ -428,7 +434,7 @@ class LiveSession:
             selected = dict(current_frame=current, current_frame_check=check)
         self.request = asyncio.create_task(self.run(dict(
             session=self, question=question.strip(), at=at, frames=frames, chat=tuple(self.chat),
-            input_mode=self.input_mode, deadline=deadline, time_scope=time_scope, language=self.language,
+            input_mode=self.input_mode, deadline=deadline, time_scope=time_scope, language=self.language, codec=codec,
             **selected)))
         self.requests.add(self.request)
         self.request.add_done_callback(self.requests.discard)

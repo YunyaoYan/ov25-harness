@@ -106,6 +106,7 @@ planning.
 | [docs/voice-protocol.md](docs/voice-protocol.md) | The audio WebSocket |
 | [docs/configuration.md](docs/configuration.md) | Every configuration key, its default and limit |
 | [docs/plugins.md](docs/plugins.md) | Writing an offline subtask |
+| [docs/codec.md](docs/codec.md) | OV2.5 codec recording QA, automatic duration profiles and manual overrides |
 | [docs/deployment.md](docs/deployment.md) | Running the real models, capacity, TLS |
 | [docs/design.md](docs/design.md) | Why the harness works the way it does |
 | [CHANGELOG.md](CHANGELOG.md) | Release notes |

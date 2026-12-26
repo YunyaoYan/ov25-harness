@@ -1,0 +1,27 @@
+# Offline recording QA. See docs/codec.md for worker requirements.
+# Live sessions still use the regular [chat] and [streaming] backends.
+[server]
+languages = ["en", "zh"]
+
+[subtask]
+factory = "ov25_harness.codec:factory"
+
+[codec]
+# Set this to a trusted local OV2.5 release directory before starting the harness.
+model_path = "models/LLaVA-OneVision-2.5-4B-Instruct"
+# python = "envs/codec/bin/python"
+# model_size = "4b"  # needed for a directory without a 2B, 4B or 9B size
+context_tokens = 102400
+# Omit these keys for duration-based selection. Set only what you want to pin.
+# tc = 256
+# mp = 313600
+# num_sampled_frames = 2048
+# allocation_power = 1.0
+
+[media]
+max_recording_s = 3600
+max_upload_bytes = 1073741824
+
+[policy]
+offline_turn_s = 600
+offline_idle_s = 900

@@ -11,7 +11,7 @@ import tomllib
 from typing import Literal
 from urllib.parse import urlsplit
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator, model_validator
 
 from . import locale
 
@@ -103,6 +103,29 @@ class Chat(_Section):
         return _url(value)
 
 
+class CodecOverrides(_Section):
+    """The only per-question codec options. No paths, devices or resource limits."""
+
+    tc: int | None = Field(None, strict=True, ge=2, le=1024, validation_alias=AliasChoices("tc", "target_canvas"))
+    mp: int | None = Field(None, strict=True, ge=2304, le=400000, validation_alias=AliasChoices("mp", "max_pixels"))
+    num_sampled_frames: int | None = Field(None, strict=True, ge=2, le=8192)
+    allocation_power: float | None = Field(None, strict=True, ge=0, le=4)
+
+
+class Codec(CodecOverrides):
+    """Optional local OV2.5 worker. Its limits are independent of the HTTP chat server."""
+
+    model_path: str = ""
+    model_size: Literal["2b", "4b", "9b"] | None = None
+    python: str = ""
+    context_tokens: int = Field(102400, ge=1024, le=1_048_576)
+    encoder_tokens: int | None = Field(None, ge=1, le=1_048_576)
+
+    def worker_environment(self):
+        # Bound vision activations in the released checkpoint, in unmerged patches per pass.
+        return dict(os.environ, OV_VISION_CHUNK_PATCHES="32768", HF_HUB_OFFLINE="1")
+
+
 class Voice(_Section):
     enabled: bool = False
     asr_url: str = "http://127.0.0.1:8002/v1"
@@ -184,6 +207,7 @@ class Settings(_Section):
     server: Server = Server()
     streaming: Streaming = Streaming()
     chat: Chat = Chat()
+    codec: Codec = Codec()
     voice: Voice = Voice()
     subtask: Subtask = Subtask()
     rewrite: Rewrite = Rewrite()

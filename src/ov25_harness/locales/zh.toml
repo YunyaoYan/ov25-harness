@@ -43,6 +43,7 @@ stale_frame = "最近一帧画面是 {age} 秒前的，无法回答当前画面�
 request_timeout = "请求处理超时。"
 temporarily_unavailable = "这个请求暂时无法完成，请再试一次。"
 offline_model_no_answer = "离线模型暂时没有回答，请再试一次。"
+codec_over_budget = "TC {tc}、MP {mp} 的 {budget} 需要 {required} 个 token，上限为 {limit}。请调小参数或缩短视频。"
 no_usable_answer = "没有得到可用的答案。"
 list_continues = "{text}等。"
 no_usable_frames = "没有收到可用的画面。"

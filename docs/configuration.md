@@ -63,7 +63,12 @@ Any server that speaks the OpenAI `/v1/chat/completions` API with image inputs.
 | `max_images` | `2048` | 1 to 4096 | Images per request. Must match the server's `--limit-mm-per-prompt`. A recording is read as at most this many frames |
 | `past_images` | `8` | 1 to 64 | Frame limit for the `past` fallback, also capped by `max_images` |
 | `context_tokens` | `102400` | 1024 to 1,048,576 | The server's `--max-model-len`; a recording's frames are planned to fit it ([design.md](design.md#reading-a-recording)) |
-| `encoder_tokens` | `11552` | 1 to 1,048,576 | The visual encoder's token limit on that server; used the same way |
+| `encoder_tokens` | `11552` | 1 to 1,048,576 | HTTP server visual budget for the adaptive native video plugin. Match the server's profiled encoder cache. |
+
+## `[codec]`
+
+Select `[subtask] factory = "ov25_harness.codec:factory"` for duration-based offline recording QA.
+See [codec settings](codec.md) for the local model path, independent limits and per-question overrides.
 
 ## `[voice]`
 

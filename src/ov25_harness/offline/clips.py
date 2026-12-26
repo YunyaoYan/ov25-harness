@@ -10,6 +10,8 @@ import re
 
 import httpx
 
+from ..recording import passthrough_option
+
 
 def location_prompt(event, duration):
     return (
@@ -107,8 +109,9 @@ async def cut_video(recording, start, end, output):
     # Recording.inspect validates constant frame rate. Set the output rate
     # explicitly so the MP4 muxer includes the entire final frame duration.
     fps = Fraction(recording.fps).limit_denominator(1000000)
+    ffmpeg = getattr(recording, "ffmpeg", "ffmpeg")
     proc = await asyncio.create_subprocess_exec(
-        getattr(recording, "ffmpeg", "ffmpeg"),
+        ffmpeg,
         "-nostdin",
         "-v",
         "error",
@@ -131,7 +134,7 @@ async def cut_video(recording, start, end, output):
         f"trim=start_frame={first}:end_frame={stop},setpts=N*{fps.denominator}/({fps.numerator}*TB)",
         "-frames:v",
         str(stop - first),
-        "-fps_mode",
+        await passthrough_option(ffmpeg),
         "cfr",
         "-r",
         str(fps),
