@@ -98,6 +98,7 @@ class FactoryTests(IsolatedAsyncioTestCase):
         self.assertEqual(result.status, "ok")
         self.assertEqual(len(self.calls), 1)
         payload = self.calls[0][1]
+        self.assertEqual(payload["max_tokens"], 1024)
         self.assertEqual(payload["media_io_kwargs"]["video"]["num_frames"], 80)
         self.assertEqual(result.fields["tg_sampling"]["strategy"], "adaptive_uniform")
         media, text = payload["messages"][-1]["content"]
@@ -144,6 +145,7 @@ class FactoryTests(IsolatedAsyncioTestCase):
             self.assertEqual(len(self.calls), 1)
             self.assertEqual(self.calls[0][1]["messages"][-1]["content"][-1]["text"], q)
             self.assertEqual(self.calls[0][1]["media_io_kwargs"]["video"]["num_frames"], 24)
+            self.assertEqual(self.calls[0][1]["max_tokens"], 1024)
             self.calls.clear()
             self.answer = "[100, 200, 300, 400]"
             sg = await plugin.run(request(question=QUESTION, recording=rec, asked_at=rec.end, dialogue=()))

@@ -5,7 +5,9 @@ import os
 from pathlib import Path
 import sys
 
-MAX_NEW_TOKENS = 256
+# This worker runs as a standalone script, possibly in a different Python environment.
+# Keep the prompt budget and generate() in sync with video_input.ANSWER_TOKENS.
+MAX_NEW_TOKENS = 1024
 
 
 def stop_ids(model, tokenizer):

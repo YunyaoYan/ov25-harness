@@ -85,7 +85,7 @@ What the harness gives your factory:
 
 | Attribute | Meaning |
 | --- | --- |
-| `await direct(question, frames, dialogue, deadline) -> dict` | Ask the offline model exactly as the harness does: the question with these frames; with no frames, with the persona and the dialogue. Returns a dict with `text`, `status` and the row fields (`backend`, `vision_model`, `finish_reason`, and with frames `source_window_s` and `source_frame_indices`, or `video_frames` for more than 8 frames). An answer cut at `max_tokens` is already shortened to what it finished saying. An HTTP error, a timeout or a malformed reply is not raised; it returns status `upstream_unavailable` instead, and an empty answer returns `invalid_visual_format` |
+| `await direct(question, frames, dialogue, deadline, *, max_tokens=256) -> dict` | Ask the offline model exactly as the harness does: the question with these frames; with no frames, with the persona and the dialogue. Returns a dict with `text`, `status` and the row fields (`backend`, `vision_model`, `finish_reason`, and with frames `source_window_s` and `source_frame_indices`, or `video_frames` for more than 8 frames). An answer cut at `max_tokens` is already shortened to what it finished saying. An HTTP error, a timeout or a malformed reply is not raised; it returns status `upstream_unavailable` instead, and an empty answer returns `invalid_visual_format` |
 | `chat` | The offline model client: `await chat.complete(body, timeout) -> (text, finish_reason)` for any OpenAI chat completions `body`. Shares the `[chat] max_concurrency` limit |
 | `settings` | The validated configuration (`settings.chat.max_images`, `settings.rewrite`, ...) |
 | `http` | An `httpx.AsyncClient` for calling other services (no timeout of its own: pass one), closed with the app |
@@ -93,6 +93,9 @@ What the harness gives your factory:
 | `say(language, key, **fields) -> str` | A user-facing message from the locale's `[messages]`, e.g. `say(language, "no_usable_frames")` |
 
 ## The built-in subtasks
+
+The built-in recording paths allow 1024 tokens for the final answer. Live direct answers
+keep their 256-token limit. Custom subtasks can pass `max_tokens` to `host.direct`.
 
 - **`DirectSubtask`** (the default, `[subtask] factory = ""`): for a recording, up to
   `[chat] max_images` frames spread evenly from the start to `asked_at`; for `chat`, no frame; for

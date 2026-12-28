@@ -159,7 +159,7 @@ class Harness:
             _LOG.warning("route fell back to realtime: %s", type(error).__name__)
             return "realtime", "fallback"
 
-    async def direct(self, question, frames, dialogue, deadline):
+    async def direct(self, question, frames, dialogue, deadline, *, max_tokens=256):
         """The question and its frames to the offline model as they are.
 
         Only a question without frames gets the persona and the conversation. With a picture the model
@@ -183,7 +183,7 @@ class Harness:
         # The template's own assistant turn: OV2.5 is trained on the qwen2-vl format, which has no think
         # mode, and a prefilled "<think></think>" makes it reason aloud past the deadline.
         model = self.settings.chat.model
-        body = {"model": model, "temperature": 0, "max_tokens": 256, "messages": messages}
+        body = {"model": model, "temperature": 0, "max_tokens": max_tokens, "messages": messages}
         try:
             text, finish = await self.chat.complete(body, deadline - time.monotonic())
         except _ERRORS as error:

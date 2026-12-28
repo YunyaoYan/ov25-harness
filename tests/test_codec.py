@@ -1,6 +1,7 @@
 """Duration policy, actual processor inputs and independent codec budgets."""
 
 import asyncio
+from contextlib import nullcontext
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
@@ -12,6 +13,7 @@ from pydantic import ValidationError
 from ov25_harness.codec import Worker, plan
 from ov25_harness.codec_worker import MAX_NEW_TOKENS, Model, stop_ids
 from ov25_harness.config import Codec, CodecOverrides, Settings
+from ov25_harness.video_input import ANSWER_TOKENS
 
 
 class PlanTests(unittest.TestCase):
@@ -78,7 +80,8 @@ class ProcessorTests(unittest.TestCase):
         self.assertEqual(result["text"], "answer")
 
     def test_limits_fail_explicitly_and_never_change_tc(self):
-        total = 78689 + MAX_NEW_TOKENS
+        self.assertEqual((MAX_NEW_TOKENS, ANSWER_TOKENS), (1024, 1024))
+        total = 79713  # 78,689 prompt tokens plus the complete 1,024-token recording answer
         for context, encoder, key, needed in ((102400, 11552, "encoder_tokens", 61440),
                                               (total - 1, None, "context_tokens", total)):
             result = self.infer(context, encoder)
@@ -89,6 +92,19 @@ class ProcessorTests(unittest.TestCase):
         self.model.generate.assert_not_called()
         self.model.max_length = total
         self.assertEqual(self.infer(total, 61440)["text"], "answer")
+
+    def test_generate_uses_the_full_recording_budget_and_respects_the_last_stop_id(self):
+        model = self.model.model = Mock()
+        model.generation_config.eos_token_id = 248044
+        self.model.processor.tokenizer.eos_token_id = 248046
+        inputs = Mock()
+        inputs.to.return_value = self.inputs
+        with patch.dict("sys.modules", torch=Mock(inference_mode=nullcontext), transformers=Mock()):
+            for last, expected in [(12, "length"), (248046, "stop")]:
+                model.generate.return_value = np.array([[1, 2] + [3] * 1023 + [last]])
+                _, finish = Model.generate(self.model, inputs, 2)
+                self.assertEqual(model.generate.call_args.kwargs["max_new_tokens"], 1024)
+                self.assertEqual(finish, expected)
 
     def test_lost_positions_or_extra_visual_placeholders_fail_closed(self):
         for key in ("patch_positions", "input_ids"):

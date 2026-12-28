@@ -250,7 +250,9 @@ class GatedTests(IsolatedAsyncioTestCase):
             self.assertEqual(result.status, "ok")
             self.assertEqual(len(model.requests), calls)
             self.assertEqual(result.fields["prompt_rewritten"], used)
-            self.assertEqual(result.fields["video_frame_budget"], 13)
+            # In a 12,288-token context, reserving 1,024 for the answer leaves room for 12 x 880.
+            self.assertEqual(model.requests[-1][1]["max_tokens"], 1024)
+            self.assertEqual(result.fields["video_frame_budget"], 12)
             if used:
                 planner = json.loads(model.requests[0][1]["messages"][-1]["content"])
                 self.assertEqual(planner["question"], "What color was it?")

@@ -24,6 +24,7 @@ import math
 from typing import Any, Protocol
 
 from .config import CodecOverrides
+from .video_input import ANSWER_TOKENS
 
 
 @dataclass(frozen=True)
@@ -62,7 +63,7 @@ class SubtaskHost(Protocol):
     http: Any        # an httpx.AsyncClient for other services, closed with the app
     locale: Any      # ov25_harness.locale.Locale: pick(question), message(language, key)
 
-    async def direct(self, question: str, frames: list, dialogue: tuple, deadline: float) -> dict:
+    async def direct(self, question: str, frames: list, dialogue: tuple, deadline: float, *, max_tokens=256) -> dict:
         """The question and its frames to the offline model as they are: a result-row dict."""
 
     def say(self, language: str, key: str, **fields) -> str:
@@ -135,7 +136,8 @@ class DirectSubtask:
         if request.route != "chat" and not frames:
             language = self.host.locale.pick(request.question)
             return OfflineResult(self.host.say(language, "no_usable_frames"), "insufficient_evidence")
-        reply = await self.host.direct(request.question, frames, request.dialogue, request.deadline)
+        options = {"max_tokens": ANSWER_TOKENS} if request.input_mode == "offline" else {}
+        reply = await self.host.direct(request.question, frames, request.dialogue, request.deadline, **options)
         return OfflineResult(reply.pop("text"), reply.pop("status"), "offline_direct", reply)
 
 

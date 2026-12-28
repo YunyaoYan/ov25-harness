@@ -66,7 +66,8 @@ class Host:
             return self.video(self.video_requests[-1])
         return httpx.Response(200, json={"choices": [{"message": {"content": ZH["answers"]["cards"]}, "finish_reason": "stop"}]})
 
-    async def direct(self, question, frames, dialogue, deadline):
+    async def direct(self, question, frames, dialogue, deadline, *, max_tokens=256):
+        self.direct_max_tokens = max_tokens
         self.direct_calls.append((question, list(frames), tuple(dialogue)))
         return dict(text=ZH["answers"]["cup_short"], status="ok", backend="offline_model", finish_reason="stop")
 
@@ -222,6 +223,7 @@ class RecordingTests(unittest.IsolatedAsyncioTestCase):
         host = Host(R["video_rewritten"])
         req, result = await self.ask(host, dialogue=((R["video"], ZH["answers"]["cards"]),))
         body = host.video_requests[0]
+        self.assertEqual(body["max_tokens"], 1024)
         self.assertEqual(host.video_url, MODEL_URL)
         self.assertEqual([m["role"] for m in body["messages"]], ["user"])
         video, text = body["messages"][0]["content"]
@@ -239,6 +241,7 @@ class RecordingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(host.video_requests, [])
         self.assertEqual(req.recording.sampled, [subtasks.video_plan(req.recording, host.settings.chat)])
         self.assertEqual([frame["pts"] for frame in host.direct_calls[0][1]], [0., 10.])
+        self.assertEqual(host.direct_max_tokens, 1024)
         self.assertEqual(result.task, "offline_rewrite")
 
     async def test_a_server_without_room_gets_fewer_frames(self):

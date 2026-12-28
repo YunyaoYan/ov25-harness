@@ -259,7 +259,8 @@ the long-video benchmarks read them, matched or beat a frame a second in half th
 grounding papers use four frames a second (TimeLens: 62.7 on the same 70 questions at 480 × 270),
 at about eight times the latency of one; the subtask does not.
 
-A cut-off answer. The offline model writes until `max_tokens` (256) when it lists the same items
+Recording answers have a 1024-token output budget. Direct live answers keep their 256-token limit.
+The direct model can write until `max_tokens` when it lists the same items
 over and over, or describes at length, and the text then stops mid-word. Such an answer
 (`finish_reason: "length"`) ends where the loop first comes round again, with "etc." in the
 answer's language, or at its last full sentence. The row keeps `finish_reason: "length"`.

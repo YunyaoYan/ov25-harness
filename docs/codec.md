@@ -70,7 +70,7 @@ resource limit. Invalid overrides, including overrides on live or non-codec sess
 
 `[codec] model_size` accepts `"2b"`, `"4b"` or `"9b"` and defaults to the size in the model
 directory name. The worker checks the actual grid and patch positions against the visual
-placeholders. It accounts for the complete tokenized prompt, including timestamps, plus 256 output
+placeholders. It accounts for the complete tokenized prompt, including timestamps, plus 1024 output
 tokens, against the smaller of `[codec] context_tokens` (default 102400) and the model context.
 Set `[codec] encoder_tokens` only to impose a separate cap on merged visual tokens. The legacy
 `[chat] encoder_tokens = 11552` was a profiled budget for an HTTP inference server. Its value

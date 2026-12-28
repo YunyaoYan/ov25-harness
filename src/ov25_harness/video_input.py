@@ -10,7 +10,7 @@ from uuid import uuid4
 # The offline model's --max-model-len and visual encoder limit come from [chat] context_tokens and
 # encoder_tokens. A server with other limits answers 400 and the frames are halved.
 MAX_FRAMES = 32
-ANSWER_TOKENS = 256
+ANSWER_TOKENS = 1024
 _CAPACITY = ("encoder cache size", "maximum context length", "max_model_len", "maximum model length",
              "context window", "maximum input length", "maximum context size")
 

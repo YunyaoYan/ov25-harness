@@ -142,6 +142,7 @@ class DispatchTests(HarnessCase):
         self.chat.routes = ["realtime"]
         answer = await self.harness.process(state(Q["table"], FakeSession()))
         self.assertEqual((answer["route"], answer["task"]), ("realtime", "realtime"))
+        self.assertEqual(self.bodies[-1]["max_tokens"], 256)
         result = answer["result"]
         self.assertEqual((result["text"], result["backend"], result["route_decided_by"]), (A["cup"], "offline_model", "model"))
         self.assertEqual((result["source_window_s"], result["source_frame_indices"]), ([4.0, 4.0], [4]))

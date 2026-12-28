@@ -15,6 +15,7 @@ import httpx
 from ..config import Offline
 from ..locale import Locale
 from ..subtask import OfflineResult
+from ..video_input import ANSWER_TOKENS
 from . import point_enumeration, reference_point, rewrite
 from .clips import cut_video, locate, location_prompt, viewing_window
 from .grounding_format import (
@@ -164,10 +165,11 @@ def vision_body(request, plan, frames, model, history, *, prompt=None):
     for q, a in history:
         messages.extend([{"role": "user", "content": q}, {"role": "assistant", "content": a}])
     messages.append({"role": "user", "content": parts})
+    recording = request.input_mode == "offline" and request.recording is not None
     body = dict(
         model=model,
         messages=messages,
-        max_tokens=1024 if plan.output in ("labeled_many", "normalized_many") else 256,
+        max_tokens=ANSWER_TOKENS if recording or plan.output in ("labeled_many", "normalized_many") else 256,
         temperature=0,
     )
     if not (request.input_mode == "offline" and request.recording is None and len(request.frames) == 1):
@@ -487,7 +489,8 @@ class Subtask:
     async def direct_after_empty(self, client, request, source, scope, *, reason="empty_localization"):
         try:
             response = await self.send_video(
-                client, self.vision_url, self.vision_model, source, request.question, brief_history(request.dialogue)
+                client, self.vision_url, self.vision_model, source, request.question, brief_history(request.dialogue),
+                max_tokens=ANSWER_TOKENS,
             )
             result = visual_result(request, Plan("vision"), completion_text(response), [])
         except (ValueError, KeyError, IndexError, TypeError):
@@ -535,7 +538,7 @@ class Subtask:
                 source,
                 prompt,
                 history,
-                max_tokens=1024 if visual_plan.output in ("labeled_many", "normalized_many") else 256,
+                max_tokens=ANSWER_TOKENS,
                 **({"observation": observation} if observation else {}),
                 **({"motion_frame_limit": len(recording.indices(start, end, 32))} if motion_sampling else {}),
             )
@@ -627,7 +630,7 @@ class Subtask:
                 if motion_sampling:
                     extra["motion_frame_limit"] = len(recording.indices(*trace["target_window_s"], 32))
                 response = await self.send_video(
-                    client, self.vision_url, self.vision_model, source, question, history, **extra
+                    client, self.vision_url, self.vision_model, source, question, history, max_tokens=ANSWER_TOKENS, **extra
                 )
                 if "ov_video_frames" in response.extensions:
                     trace["video_frame_budget"] = response.extensions["ov_video_frames"]
@@ -710,6 +713,7 @@ class Subtask:
                     request.recording,
                     question,
                     history,
+                    max_tokens=ANSWER_TOKENS,
                     chat=self.chat_settings,
                     options=self.options,
                     ffprobe=self.ffprobe,

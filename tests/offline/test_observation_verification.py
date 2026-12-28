@@ -215,7 +215,7 @@ class ObservationVerificationTests(IsolatedAsyncioTestCase):
         for cost, priority, frames, pixels in [
             (3616, "motion", 32, native.MOTION_PIXELS),
             (3616, "detail", 3, None),
-            (421, "motion", 27, None),
+            (421, "motion", 25, None),
         ]:
             with self.subTest(priority=priority, cost=cost):
                 plugin, calls = self.plugin(
@@ -241,6 +241,7 @@ class ObservationVerificationTests(IsolatedAsyncioTestCase):
                     "Check whether a person actually pulls the handle. Answer yes or no.",
                 )
                 self.assertEqual(result.fields["verification_rewrite"], "applied")
+                self.assertEqual(payload["max_tokens"], 1024)
                 self.assertEqual(payload["media_io_kwargs"]["video"]["num_frames"], frames)
                 self.assertEqual(payload.get("mm_processor_kwargs", {}).get("max_pixels"), pixels)
                 self.assertEqual(result.fields["sampling_priority"], priority)

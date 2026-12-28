@@ -99,6 +99,7 @@ class DecodeTests(unittest.IsolatedAsyncioTestCase):
         finally:
             await harness.close()
         content = chat.bodies[-1]["messages"][-1]["content"]
+        self.assertEqual(chat.bodies[-1]["max_tokens"], 1024)
         self.assertEqual([part["type"] for part in content], ["text", "image_url"] * 3 + ["text"])
         self.assertEqual([part["text"] for part in content[:-1:2]], ["<0.0 seconds>", "<1.0 seconds>", "<2.0 seconds>"])
         self.assertEqual(result.fields["source_window_s"], [0., 2.])
