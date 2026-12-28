@@ -110,6 +110,8 @@ class CodecOverrides(_Section):
     mp: int | None = Field(None, strict=True, ge=2304, le=400000, validation_alias=AliasChoices("mp", "max_pixels"))
     num_sampled_frames: int | None = Field(None, strict=True, ge=2, le=8192)
     allocation_power: float | None = Field(None, strict=True, ge=0, le=4)
+    # Each reader segment can create a child process. Zero and one both select serial decoding.
+    parallel_segments: int | None = Field(None, strict=True, ge=0, le=32)
 
 
 class Codec(CodecOverrides):

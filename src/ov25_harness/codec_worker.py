@@ -1,6 +1,7 @@
 """Private JSON-lines worker. It can run in a separate OV2.5 Python environment."""
 
 import json
+import multiprocessing
 import os
 from pathlib import Path
 import sys
@@ -80,6 +81,9 @@ def main():
     with os.fdopen(os.dup(0)) as requests, os.fdopen(os.dup(1), "w") as replies, open(os.devnull) as empty:
         os.dup2(empty.fileno(), 0)
         os.dup2(2, 1)
+        # The reader starts a process pool on each turn. Forking a live CUDA worker can
+        # inherit locked threads after the first answer. Only set this in the private worker.
+        multiprocessing.set_start_method("forkserver" if sys.platform == "linux" else "spawn", force=True)
         model = Model(sys.argv[1])
         for line in requests:
             print(json.dumps(model.infer(**json.loads(line))), file=replies, flush=True)

@@ -68,6 +68,7 @@ class CodecApiTests(unittest.TestCase):
         self.assertEqual(question, "What color?")
         plan = config["target_canvas"], config["max_pixels"], config["num_sampled_frames"]
         self.assertEqual(tuple(row["codec"][k] for k in ("tc", "mp", "num_sampled_frames")), plan)
+        self.assertEqual(row["codec"]["parallel_segments"], config["options"]["parallel_segments"])
         self.assertEqual(row["codec"]["canvases"], plan[0])
         if plan[:2] == (256, 313600):
             self.assertEqual(row["codec"]["visual_tokens"], 30720)
@@ -76,6 +77,7 @@ class CodecApiTests(unittest.TestCase):
     def test_duration_and_pixels_follow_the_visible_recording(self):
         self.open()
         self.assertEqual(self.ask(), (256, 313600, 2048))
+        self.assertEqual(self.calls[-1][1]["options"]["parallel_segments"], 4)
         full = self.calls[-1][2]
         self.assertEqual(len(full), 372)
         self.assertGreater(min(full[121:]), 240)
@@ -85,10 +87,13 @@ class CodecApiTests(unittest.TestCase):
         self.assertLess(max(prefix), 15)
 
     def test_question_overrides_take_precedence_per_field_and_expire(self):
-        self.open(tc=96, mp=235200)
+        self.open(tc=96, mp=235200, parallel_segments=6)
         self.assertEqual(self.ask(codec={"tc": 128, "mp": 156800}), (128, 156800, 1024))
-        self.assertEqual(self.ask(codec={"target_canvas": 256}), (256, 235200, 2048))
+        self.assertEqual(self.calls[-1][1]["options"]["parallel_segments"], 6)
+        self.assertEqual(self.ask(codec={"target_canvas": 256, "parallel_segments": 0}), (256, 235200, 2048))
+        self.assertEqual(self.calls[-1][1]["options"]["parallel_segments"], 0)
         self.assertEqual(self.ask(codec={"num_sampled_frames": 500, "allocation_power": 0}), (96, 235200, 500))
+        self.assertEqual(self.calls[-1][1]["options"]["parallel_segments"], 6)
         self.assertEqual(self.calls[-1][1]["options"]["adaptive_pwindow_allocation_power"], 0)
         self.assertEqual(self.ask(), (96, 235200, 768))
         self.assertEqual(self.calls[-1][1]["options"]["adaptive_pwindow_allocation_power"], 1)
@@ -96,6 +101,8 @@ class CodecApiTests(unittest.TestCase):
     def test_invalid_or_privileged_options_are_rejected_before_inference(self):
         self.open()
         for options in ({"tc": 0}, {"mp": -1}, {"tc": True}, {"num_sampled_frames": 0},
+                        {"parallel_segments": -1}, {"parallel_segments": 33}, {"parallel_segments": False},
+                        {"parallel_segments": 4.0}, {"parallel_segments": "4"}, {"threads_per_segment": 2},
                         {"model_path": "elsewhere"}, {"encoder_tokens": 99999}, {"typo": 1}):
             with self.subTest(options=options):
                 response = self.client.post(f"{self.root}/text", json={"text": "Color?", "codec": options})
@@ -104,14 +111,16 @@ class CodecApiTests(unittest.TestCase):
 
     def test_an_override_on_a_non_codec_recording_is_rejected(self):
         self.open(enabled=False)
-        response = self.client.post(f"{self.root}/text", json={"text": "Color?", "codec": {"tc": 128}})
-        self.assertEqual(response.status_code, 422)
+        for options in ({"tc": 128}, {"parallel_segments": 4}):
+            response = self.client.post(f"{self.root}/text", json={"text": "Color?", "codec": options})
+            self.assertEqual(response.status_code, 422)
 
     def test_codec_options_do_not_apply_to_live_questions(self):
         self.open()
         session = self.client.post("/v1/sessions", json={"input_mode": "live", "offline_subtask": True})
         self.assertEqual(session.status_code, 201, session.text)
         root = "/v1/sessions/" + session.json()["session_id"]
-        response = self.client.post(f"{root}/text", json={"text": "Color?", "t": 1, "codec": {"tc": 128}})
-        self.assertEqual(response.status_code, 422)
+        for options in ({"tc": 128}, {"parallel_segments": 4}):
+            response = self.client.post(f"{root}/text", json={"text": "Color?", "t": 1, "codec": options})
+            self.assertEqual(response.status_code, 422)
         self.assertEqual(self.calls, [])

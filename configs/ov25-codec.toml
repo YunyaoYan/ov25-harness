@@ -17,6 +17,7 @@ context_tokens = 102400
 # mp = 313600
 # num_sampled_frames = 2048
 # allocation_power = 1.0
+# parallel_segments = 4  # default 4 through 1800 s and 8 above it. Use 0 or 1 for serial decoding.
 
 [media]
 max_recording_s = 3600

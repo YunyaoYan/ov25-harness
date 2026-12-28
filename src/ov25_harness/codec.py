@@ -17,6 +17,7 @@ from .offline.clips import cut_video
 from .subtask import DirectSubtask, OfflineResult
 
 _LOG = logging.getLogger(__name__)
+LONG_VIDEO_THRESHOLD_S = 1800
 
 
 def profile(seconds, size):
@@ -27,7 +28,7 @@ def profile(seconds, size):
         return (128 if size == "9b" else 64), 313600
     if seconds <= 120:
         return 256, 313600
-    if seconds <= 1800:
+    if seconds <= LONG_VIDEO_THRESHOLD_S:
         return 512, 313600
     return (768, 235200) if size == "9b" else (1024, 156800)
 
@@ -44,6 +45,9 @@ def plan(seconds, size, settings, overrides=None):
         num_sampled_frames=manual.get("num_sampled_frames", 8 * tc), patch=16, block_size=3,
         canvas_format="jpg",
         options=dict(
+            # Decoder processes follow the visible duration, independently of canvas grouping.
+            parallel_segments=manual.get("parallel_segments", 4 if seconds <= LONG_VIDEO_THRESHOLD_S else 8),
+            threads_per_segment=1,
             max_dim=616, group_size=32, images_per_group=4, frame_sampling_mode="uniform_count",
             bitcost_grid="sub", pwindow_segments=0, pwindow_windows=3, pwindow_min_groups=12,
             pwindow_max_groups=45, pwindow_order="anchor_first", pwindow_window_mode="uniform",
@@ -122,6 +126,7 @@ class CodecSubtask:
         cfg = plan(seconds, self.size, self.settings, request.codec)
         details = dict(model_size=self.size, seconds=seconds, tc=cfg["target_canvas"], mp=cfg["max_pixels"],
                        num_sampled_frames=cfg["num_sampled_frames"],
+                       parallel_segments=cfg["options"]["parallel_segments"],
                        allocation_power=cfg["options"]["adaptive_pwindow_allocation_power"])
         fields = dict(backend="ov25_codec", codec=details, source_window_s=[0., video.timestamps[count - 1]])
         with TemporaryDirectory(dir=video.path.parent) as directory:

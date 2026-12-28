@@ -33,14 +33,14 @@ TC is the target number of canvases. MP is the pixel budget per canvas. The effe
 the visible frame count divided by the recording's frame rate. With `t` set, only frames with
 presentation times at or before `t` reach the processor. The upper bound in each row is inclusive.
 
-| Visible duration | 2B or 4B TC / MP | 9B TC / MP |
-| --- | --- | --- |
-| Through 30 s | 64 / 313600 | 128 / 313600 |
-| Over 30 s through 120 s | 256 / 313600 | 256 / 313600 |
-| Over 120 s through 1800 s | 512 / 313600 | 512 / 313600 |
-| Over 1800 s | 1024 / 156800 | 768 / 235200 |
+| Visible duration | 2B or 4B TC / MP | 9B TC / MP | Reader segments |
+| --- | --- | --- | --- |
+| Through 30 s | 64 / 313600 | 128 / 313600 | 4 |
+| Over 30 s through 120 s | 256 / 313600 | 256 / 313600 | 4 |
+| Over 120 s through 1800 s | 512 / 313600 | 512 / 313600 | 4 |
+| Over 1800 s | 1024 / 156800 | 768 / 235200 | 8 |
 
-The profiles come from paired offline QA comparisons without subtitles. On the 4B questions with
+The TC and MP profiles come from paired offline QA comparisons without subtitles. On the 4B questions with
 both results available across Video-MME, LongVideoBench, LVBench, VideoEval-Pro and MLVU, the
 mapping matched 6,183 of 8,791 answers against 6,155 for fixed TC512 / MP313600. This is an in-sample
 replay. The short TC64 comparison covers only 12 Video-MME videos. No benchmark ID is used at runtime.
@@ -49,7 +49,7 @@ Omit `codec` in the text request for automatic selection. To pin individual fiel
 send for example the following body to `POST /v1/sessions/{sid}/text`.
 
 ```json
-{"text":"What happens at the end?", "codec":{"tc":256,"mp":156800}}
+{"text":"What happens at the end?", "codec":{"tc":256,"mp":156800,"parallel_segments":2}}
 ```
 
 Each supplied field takes precedence over the corresponding `[codec]` setting, which takes
@@ -61,6 +61,14 @@ precedence over the table. The same options are available in both places.
 | `mp` or `max_pixels` | From duration | 2304 to 400000 |
 | `num_sampled_frames` | 8 times the resolved TC | 2 to 8192 |
 | `allocation_power` | 1.0 | 0 to 4, with 0 for equal P allocation |
+| `parallel_segments` | From visible duration | Integer 0 to 32. Use 0 or 1 for serial decoding |
+
+The reader divides the requested frames across CPU processes with one decoder thread per
+segment. Each process decodes its segment sequentially. Pinning TC or MP leaves the default
+segment count tied to visible duration. This setting is independent of P-window grouping.
+For a serial turn with automatic TC and MP, send `"codec":{"parallel_segments":0}`.
+On hosts with limited CPU cores or RAM, account for the extra processes, pixel buffers and
+bitcost arrays. The Linux worker uses a fork server so decoders do not inherit the loaded GPU model.
 
 The adaptive P-window recipe uses uniform-count sampling, 16-pixel patches, 3x3 blocks,
 start anchors and 0 to 7 P windows per segment. A request cannot set a path, interpreter or
@@ -77,7 +85,9 @@ Set `[codec] encoder_tokens` only to impose a separate cap on merged visual toke
 depends on that server's model and launch parameters and does not apply to the local worker.
 
 The result has `task="offline_codec"`, `backend="ov25_codec"` and a `codec` object with duration,
-model size, resolved `tc`, `mp`, sample count and allocation power. After processing it also reports
+model size, resolved `tc`, `mp`, sample count, allocation power and `parallel_segments`.
+The last field records the configured segment count. The reader can use fewer processes for
+small samples or log a warning and retry serially on a segment seek failure. After processing it also reports
 `canvases` (after padding removal), `visual_tokens` and `input_tokens`. On a budget failure the
 status is `codec_over_budget` with `budget`, `required` and `limit` under `codec`. The turn ends
 before generation and the selected settings are preserved. A prefix with fewer than two frames

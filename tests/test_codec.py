@@ -32,6 +32,30 @@ class PlanTests(unittest.TestCase):
                     self.assertEqual(cfg["num_sampled_frames"], 8 * pair[0])
                     self.assertEqual(cfg["strategy"], "adaptive_pwindow")
                     self.assertEqual(cfg["options"]["pwindow_anchor_policy"], "start")
+                    self.assertEqual(cfg["options"]["parallel_segments"], 4 if seconds <= 1800 else 8)
+                    self.assertEqual(cfg["options"]["threads_per_segment"], 1)
+                    self.assertEqual(cfg["options"]["pwindow_segments"], 0)
+
+    def test_reader_segments_follow_duration_independently_of_canvas_overrides(self):
+        short = plan(310.52, "4b", Codec(tc=1024, mp=156800))
+        long = plan(1804.94, "4b", Codec(), CodecOverrides(tc=512, mp=313600))
+        self.assertEqual(short["options"]["parallel_segments"], 4)
+        self.assertEqual(long["options"]["parallel_segments"], 8)
+
+    def test_explicit_segment_counts_include_serial_and_override_the_service(self):
+        for segments in (0, 1, 6, 32):
+            with self.subTest(segments=segments):
+                service = Codec(parallel_segments=segments)
+                inherited = plan(1801, "4b", service, CodecOverrides(tc=256))
+                self.assertEqual(inherited["options"]["parallel_segments"], segments)
+                override = CodecOverrides(parallel_segments=segments)
+                cfg = plan(1801, "4b", Codec(parallel_segments=2), override)
+                self.assertEqual(cfg["options"]["parallel_segments"], segments)
+                self.assertEqual(cfg["options"]["threads_per_segment"], 1)
+                self.assertEqual(cfg["target_canvas"], 1024)
+        for invalid in (-1, 33, True, 4.0, "4"):
+            with self.subTest(invalid=invalid), self.assertRaises(ValidationError):
+                Codec(parallel_segments=invalid)
 
     def test_partial_and_explicit_options_are_preserved(self):
         manual = CodecOverrides(max_pixels=235200, allocation_power=0)
